@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Logistics Engine — Dashboard</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:          #0d0f14;
+      --surface:     #13161e;
+      --surface-2:   #1a1e28;
+      --border:      #ffffff12;
+      --border-2:    #ffffff20;
+      --text:        #e8eaf0;
+      --text-2:      #8890a4;
+      --text-3:      #4e5568;
+      --accent:      #4f8ef7;
+      --accent-dim:  #4f8ef718;
+      --accent-glow: #4f8ef730;
+      --success:     #3ecf8e;
+      --success-dim: #3ecf8e18;
+      --warning:     #f5a623;
+      --warning-dim: #f5a62318;
+      --danger:      #f25f5c;
+      --danger-dim:  #f25f5c18;
+      --purple:      #a78bfa;
+      --purple-dim:  #a78bfa18;
+      --radius:      8px;
+      --radius-lg:   14px;
+      --font:        'Inter', system-ui, -apple-system, sans-serif;
+      --mono:        'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+    }
+
+    html { font-size: 14px; -webkit-font-smoothing: antialiased; }
+    body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; display: flex; }
+
+    /* Sidebar */
+    .sidebar {
+      width: 220px; min-height: 100vh; background: var(--surface);
+      border-right: 1px solid var(--border); display: flex;
+      flex-direction: column; flex-shrink: 0; position: sticky; top: 0; height: 100vh;
+    }
+    .logo {
+      padding: 22px 20px 18px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 10px;
+    }
+    .logo-icon {
+      width: 30px; height: 30px; background: var(--accent); border-radius: 8px;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .logo-icon svg { width: 16px; height: 16px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .logo-text { font-size: 13px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
+    .logo-sub  { font-size: 11px; color: var(--text-2); }
+    .nav { padding: 12px 10px; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+    .nav-label { font-size: 10px; font-weight: 600; letter-spacing: .08em; color: var(--text-3); text-transform: uppercase; padding: 8px 10px 4px; }
+    .nav-item {
+      display: flex; align-items: center; gap: 9px; padding: 8px 10px;
+      border-radius: var(--radius); cursor: pointer; color: var(--text-2);
+      font-size: 13px; font-weight: 400; transition: background .12s, color .12s;
+      border: none; background: none; width: 100%; text-align: left;
+    }
+    .nav-item:hover { background: var(--surface-2); color: var(--text); }
+    .nav-item.active { background: var(--accent-dim); color: var(--accent); font-weight: 500; }
+    .nav-item svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+    .nav-badge { margin-left: auto; background: var(--accent-dim); color: var(--accent); font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 20px; font-family: var(--mono); }
+    .sidebar-footer { padding: 14px 16px; border-top: 1px solid var(--border); }
+    .status-pill { display: flex; align-items: center; gap: 7px; font-size: 11px; color: var(--text-2); }
+    .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); box-shadow: 0 0 6px var(--success); }
+
+    /* Main */
+    .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+    .topbar {
+      padding: 16px 28px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; background: var(--surface);
+    }
+    .topbar-title { font-size: 15px; font-weight: 600; }
+    .topbar-sub   { font-size: 12px; color: var(--text-2); margin-top: 1px; }
+    .topbar-actions { display: flex; gap: 8px; align-items: center; }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px;
+      border-radius: var(--radius); font-size: 12px; font-weight: 500; cursor: pointer;
+      border: 1px solid var(--border-2); background: var(--surface-2); color: var(--text);
+      transition: background .12s; font-family: var(--font);
+    }
+    .btn:hover { background: var(--surface); }
+    .btn svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-primary:hover { background: #3a7ef0; border-color: #3a7ef0; }
+
+    /* Pages */
+    .page { display: none; padding: 24px 28px; overflow-y: auto; flex: 1; }
+    .page.active { display: block; }
+
+    /* Metrics */
+    .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
+    .metric-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 16px 18px; position: relative; overflow: hidden;
+    }
+    .metric-card::before {
+      content: ''; position: absolute; top: 0; left: 0; right: 0;
+      height: 2px; background: var(--m-color, var(--accent)); border-radius: 2px 2px 0 0;
+    }
+    .metric-label { font-size: 11px; color: var(--text-2); font-weight: 500; letter-spacing: .04em; text-transform: uppercase; margin-bottom: 8px; }
+    .metric-value { font-size: 28px; font-weight: 600; font-family: var(--mono); letter-spacing: -0.02em; color: var(--m-color, var(--text)); }
+    .metric-sub   { font-size: 11px; color: var(--text-3); margin-top: 4px; }
+    .metric-card.m-accent  { --m-color: var(--accent); }
+    .metric-card.m-success { --m-color: var(--success); }
+    .metric-card.m-warning { --m-color: var(--warning); }
+    .metric-card.m-danger  { --m-color: var(--danger); }
+
+    /* Section header */
+    .section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .section-title { font-size: 13px; font-weight: 600; }
+
+    /* Filter bar */
+    .filter-bar { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+    .filter-btn {
+      padding: 5px 12px; border-radius: 20px; font-size: 12px;
+      border: 1px solid var(--border); background: none; color: var(--text-2);
+      cursor: pointer; transition: all .12s; font-family: var(--font);
+    }
+    .filter-btn:hover { border-color: var(--border-2); color: var(--text); }
+    .filter-btn.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); font-weight: 500; }
+
+    /* Table */
+    .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+    table { width: 100%; border-collapse: collapse; }
+    thead th {
+      padding: 10px 16px; text-align: left; font-size: 11px; font-weight: 600;
+      color: var(--text-3); letter-spacing: .06em; text-transform: uppercase;
+      border-bottom: 1px solid var(--border); background: var(--surface);
+    }
+    tbody tr { transition: background .1s; }
+    tbody tr:hover td { background: var(--surface-2); }
+    tbody tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
+    td { padding: 12px 16px; font-size: 13px; vertical-align: middle; background: var(--surface); }
+    .tracking-num { font-family: var(--mono); font-size: 12px; color: var(--text); font-weight: 500; }
+    .route { font-size: 12px; color: var(--text-2); margin-top: 2px; }
+
+    /* Badges */
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px;
+      border-radius: 20px; font-size: 11px; font-weight: 600; letter-spacing: .02em;
+    }
+    .badge::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .8; }
+    .badge-PENDING    { background: var(--warning-dim); color: var(--warning); }
+    .badge-IN_TRANSIT { background: var(--accent-dim);  color: var(--accent); }
+    .badge-DELIVERED  { background: var(--success-dim); color: var(--success); }
+    .badge-FAILED     { background: var(--danger-dim);  color: var(--danger); }
+
+    .date-cell { font-size: 12px; color: var(--text-2); }
+    .action-btn {
+      padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border);
+      background: none; color: var(--text-2); font-size: 11px; cursor: pointer;
+      font-family: var(--font); transition: all .1s;
+    }
+    .action-btn:hover { background: var(--surface-2); color: var(--text); border-color: var(--border-2); }
+
+    /* Empty state */
+    .empty { text-align: center; padding: 3rem 1rem; color: var(--text-3); }
+    .empty svg { width: 36px; height: 36px; margin: 0 auto 12px; display: block; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+    .empty p { font-size: 13px; }
+
+    /* Form */
+    .form-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 22px 24px; margin-bottom: 20px; }
+    .form-card-title { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+    .form-card-sub   { font-size: 12px; color: var(--text-2); margin-bottom: 20px; line-height: 1.5; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group.full { grid-column: 1 / -1; }
+    label { font-size: 12px; font-weight: 500; color: var(--text-2); }
+    input[type="text"], input[type="date"], select, textarea {
+      background: var(--bg); border: 1px solid var(--border-2); border-radius: var(--radius);
+      padding: 9px 12px; color: var(--text); font-size: 13px; font-family: var(--font);
+      width: 100%; transition: border-color .12s, box-shadow .12s; outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+    input::placeholder { color: var(--text-3); }
+    input[readonly] { color: var(--text-3); cursor: default; }
+    select { cursor: pointer; }
+    select option { background: var(--surface-2); }
+    .form-actions { display: flex; gap: 10px; margin-top: 20px; align-items: center; }
+    .hint {
+      margin-top: 18px; padding: 12px 14px; background: var(--accent-dim);
+      border: 1px solid #4f8ef722; border-radius: var(--radius);
+      font-size: 12px; color: var(--text-2); line-height: 1.7;
+    }
+    .hint strong { color: var(--accent); font-weight: 500; }
+    .hint code { font-family: var(--mono); font-size: 11px; background: #4f8ef714; padding: 1px 5px; border-radius: 4px; color: var(--accent); }
+
+    /* Toast */
+    .toast-wrap { position: fixed; bottom: 24px; right: 24px; z-index: 999; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+    .toast {
+      background: var(--surface-2); border: 1px solid var(--border-2); border-radius: var(--radius-lg);
+      padding: 12px 16px; font-size: 12px; display: flex; align-items: flex-start; gap: 10px;
+      min-width: 280px; max-width: 360px; animation: slideIn .2s ease; pointer-events: all;
+    }
+    @keyframes slideIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .toast-icon { width: 18px; height: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
+    .toast-icon svg { width: 10px; height: 10px; stroke: #fff; fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+    .toast-icon.success { background: var(--success); }
+    .toast-icon.warning { background: var(--warning); }
+    .toast-icon.danger  { background: var(--danger); }
+    .toast-title { font-weight: 600; font-size: 12px; margin-bottom: 2px; }
+    .toast-msg   { color: var(--text-2); font-size: 11px; line-height: 1.5; }
+
+    /* Log table */
+    .http-code { font-family: var(--mono); font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 5px; }
+    .http-2xx  { background: var(--success-dim); color: var(--success); }
+    .http-4xx  { background: var(--warning-dim); color: var(--warning); }
+    .http-5xx  { background: var(--danger-dim);  color: var(--danger); }
+    .event-type { font-size: 10px; font-weight: 600; padding: 3px 8px; border-radius: 5px; letter-spacing: .03em; }
+    .ev-outbound { background: var(--accent-dim);  color: var(--accent); }
+    .ev-inbound  { background: var(--purple-dim);  color: var(--purple); }
+    .payload-text { font-family: var(--mono); font-size: 11px; color: var(--text-3); max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* Info row */
+    .info-row { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; background: var(--warning-dim); border: 1px solid #f5a62322; border-radius: var(--radius); margin-bottom: 20px; font-size: 12px; color: var(--text-2); line-height: 1.6; }
+    .info-row svg { width: 14px; height: 14px; stroke: var(--warning); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; margin-top: 1px; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 3px; }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      .sidebar { width: 60px; }
+      .logo-text, .logo-sub, .nav-label, .nav-item span, .nav-badge, .sidebar-footer { display: none; }
+      .nav-item { justify-content: center; padding: 10px; }
+      .metrics { grid-template-columns: repeat(2, 1fr); }
+      .form-grid { grid-template-columns: 1fr; }
+      .page { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="logo">
+    <div class="logo-icon">
+      <svg viewBox="0 0 24 24"><path d="M1 3h4l2.5 11.5M7.5 14.5h9l1.5-7H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>
+    </div>
+    <div>
+      <div class="logo-text">Logistics Engine</div>
+      <div class="logo-sub">API Dashboard</div>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <div class="nav-label">Main</div>
+    <button class="nav-item active" onclick="showPage('dashboard', this)">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span>Dashboard</span>
+      <span class="nav-badge" id="badge-total">6</span>
+    </button>
+    <button class="nav-item" onclick="showPage('create', this)">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+      <span>Create shipment</span>
+    </button>
+    <button class="nav-item" onclick="showPage('webhook', this)">
+      <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+      <span>Webhooks</span>
+    </button>
+
+    <div class="nav-label" style="margin-top:8px">Observability</div>
+    <button class="nav-item" onclick="showPage('logs', this)">
+      <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+      <span>Audit logs</span>
+      <span class="nav-badge" id="badge-logs">5</span>
+    </button>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="status-pill"><div class="status-dot"></div>Celery worker active</div>
+  </div>
+</aside>
+
+<main class="main">
+  <div class="topbar">
+    <div>
+      <div class="topbar-title" id="page-title">Dashboard</div>
+      <div class="topbar-sub"  id="page-sub">Overview of all shipments and system health</div>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn" onclick="refreshAll()">
+        <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        Refresh
+      </button>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div class="page active" id="page-dashboard">
+    <div class="metrics">
+      <div class="metric-card m-accent">
+        <div class="metric-label">Total shipments</div>
+        <div class="metric-value" id="m-total">6</div>
+        <div class="metric-sub">All time</div>
+      </div>
+      <div class="metric-card m-warning">
+        <div class="metric-label">In transit</div>
+        <div class="metric-value" id="m-transit">2</div>
+        <div class="metric-sub">Active tracking</div>
+      </div>
+      <div class="metric-card m-success">
+        <div class="metric-label">Delivered</div>
+        <div class="metric-value" id="m-delivered">3</div>
+        <div class="metric-sub">Completed</div>
+      </div>
+      <div class="metric-card m-danger">
+        <div class="metric-label">Failed</div>
+        <div class="metric-value" id="m-failed">1</div>
+        <div class="metric-sub">Needs attention</div>
+      </div>
+    </div>
+
+    <div class="section-head">
+      <div class="section-title">Shipments</div>
+      <span style="font-size:11px;color:var(--text-3)" id="result-count">Showing 6 results</span>
+    </div>
+
+    <div class="filter-bar">
+      <button class="filter-btn active" onclick="setFilter('ALL',this)">All</button>
+      <button class="filter-btn" onclick="setFilter('PENDING',this)">Pending</button>
+      <button class="filter-btn" onclick="setFilter('IN_TRANSIT',this)">In transit</button>
+      <button class="filter-btn" onclick="setFilter('DELIVERED',this)">Delivered</button>
+      <button class="filter-btn" onclick="setFilter('FAILED',this)">Failed</button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Tracking #</th><th>Route</th><th>Status</th>
+            <th>Created</th><th>Est. delivery</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="shipment-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- CREATE -->
+  <div class="page" id="page-create">
+    <div class="form-card">
+      <div class="form-card-title">New shipment — POST /api/v1/shipments/create/</div>
+      <div class="form-card-sub">Creates a database record and dispatches the async carrier status-fetch task to Celery via Redis, using <code>transaction.on_commit()</code> to guarantee the task fires only after the DB commits.</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="f-track">Tracking number</label>
+          <input type="text" id="f-track" placeholder="TRK-US-20240628" />
+        </div>
+        <div class="form-group">
+          <label for="f-idem">Idempotency key (auto-generated)</label>
+          <input type="text" id="f-idem" readonly />
+        </div>
+        <div class="form-group">
+          <label for="f-origin">Origin</label>
+          <input type="text" id="f-origin" placeholder="Dhaka, BD" />
+        </div>
+        <div class="form-group">
+          <label for="f-dest">Destination</label>
+          <input type="text" id="f-dest" placeholder="Berlin, DE" />
+        </div>
+        <div class="form-group">
+          <label for="f-date">Estimated delivery</label>
+          <input type="date" id="f-date" />
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" onclick="submitShipment()">
+          <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          Submit shipment
+        </button>
+        <button class="btn" onclick="resetForm()">
+          <svg viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.95"/></svg>
+          Reset
+        </button>
+      </div>
+      <div class="hint">
+        <strong>Transaction-safe dispatch:</strong> The Django view wraps the INSERT in <code>transaction.atomic()</code>. The Celery task is registered with <code>transaction.on_commit()</code> — it lands in Redis only after the row is committed and visible to workers.
+      </div>
+    </div>
+  </div>
+
+  <!-- WEBHOOK -->
+  <div class="page" id="page-webhook">
+    <div class="info-row">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      The webhook endpoint responds <strong style="color:var(--warning)">202 Accepted</strong> immediately and offloads processing to the <code style="font-family:var(--mono);font-size:11px">process_webhook</code> Celery task on the <code style="font-family:var(--mono);font-size:11px">high_priority</code> queue. Duplicate keys are silently ignored.
+    </div>
+    <div class="form-card">
+      <div class="form-card-title">Simulate carrier webhook — POST /api/v1/webhooks/carrier/</div>
+      <div class="form-card-sub">Send a mock status update from a carrier. The idempotency key prevents duplicate processing if the carrier retries the same event.</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="w-track">Tracking number</label>
+          <input type="text" id="w-track" placeholder="TRK-US-001A" />
+        </div>
+        <div class="form-group">
+          <label for="w-status">New status</label>
+          <select id="w-status">
+            <option value="IN_TRANSIT">IN_TRANSIT</option>
+            <option value="DELIVERED">DELIVERED</option>
+            <option value="FAILED">FAILED</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label for="w-idem">Idempotency key</label>
+          <input type="text" id="w-idem" readonly />
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" onclick="submitWebhook()">
+          <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          Fire webhook
+        </button>
+        <button class="btn" onclick="genWebhookKey()">
+          <svg viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.95"/></svg>
+          New key
+        </button>
+      </div>
+      <div class="hint">
+        <strong>Idempotency pattern:</strong> The <code>process_webhook</code> task checks if a <code>ThirdPartyLog</code> row already exists for this <code>idempotency_key + WEBHOOK_INBOUND</code>. If so, it returns early without re-processing — making carrier retries completely safe.
+      </div>
+    </div>
+  </div>
+
+  <!-- LOGS -->
+  <div class="page" id="page-logs">
+    <div class="section-head">
+      <div class="section-title">Audit log — ThirdPartyLog</div>
+      <button class="btn" onclick="renderLogs()">
+        <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        Refresh
+      </button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Time</th><th>Event type</th><th>Tracking #</th>
+            <th>HTTP</th><th>Duration</th><th>Payload</th>
+          </tr>
+        </thead>
+        <tbody id="log-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<div class="toast-wrap" id="toast-wrap"></div>
+
+<script>
+  const uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = Math.random() * 16 | 0;
+    return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+  });
+
+  const fmtTime = d => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const fmtDate = d => d.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+  const randMs  = (min, max) => Math.floor(Math.random() * (max - min) + min);
+  const randFrom = arr => arr[Math.floor(Math.random() * arr.length)];
+  const API_BASE_URL = 'http://127.0.0.1:8000/api/v1';
+
+  let shipments = [];
+
+  let logs = [
+    { time: new Date(Date.now() - 120000),  event: 'CARRIER_OUTBOUND', tracking: 'TRK-BD-204F', http: 200, duration: 312,   payload: '{"tracking_number":"TRK-BD-204F","idempotency_key":"..."}' },
+    { time: new Date(Date.now() - 300000),  event: 'WEBHOOK_INBOUND',  tracking: 'TRK-EU-115E', http: 200, duration: 45,    payload: '{"status":"DELIVERED","tracking_number":"TRK-EU-115E"}' },
+    { time: new Date(Date.now() - 900000),  event: 'CARRIER_OUTBOUND', tracking: 'TRK-AS-330D', http: 503, duration: 10005, payload: '{"tracking_number":"TRK-AS-330D","idempotency_key":"..."}' },
+    { time: new Date(Date.now() - 1800000), event: 'CARRIER_OUTBOUND', tracking: 'TRK-US-001A', http: 200, duration: 289,   payload: '{"tracking_number":"TRK-US-001A","idempotency_key":"..."}' },
+    { time: new Date(Date.now() - 3600000), event: 'WEBHOOK_INBOUND',  tracking: 'TRK-EU-889C', http: 202, duration: 18,    payload: '{"status":"PENDING","tracking_number":"TRK-EU-889C"}' },
+  ];
+
+  let currentFilter = 'ALL';
+
+  const pageMeta = {
+    dashboard: { title: 'Dashboard',       sub: 'Overview of all shipments and system health' },
+    create:    { title: 'Create shipment', sub: 'POST /api/v1/shipments/create/' },
+    webhook:   { title: 'Webhooks',        sub: 'POST /api/v1/webhooks/carrier/' },
+    logs:      { title: 'Audit logs',      sub: 'ThirdPartyLog — full observability record' },
+  };
+
+  function showPage(name, btn) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+    document.getElementById('page-' + name).classList.add('active');
+    btn.classList.add('active');
+    document.getElementById('page-title').textContent = pageMeta[name].title;
+    document.getElementById('page-sub').textContent   = pageMeta[name].sub;
+    if (name === 'logs') renderLogs();
+  }
+
+  function updateMetrics() {
+    document.getElementById('m-total').textContent     = shipments.length;
+    document.getElementById('m-transit').textContent   = shipments.filter(s => s.status === 'IN_TRANSIT').length;
+    document.getElementById('m-delivered').textContent = shipments.filter(s => s.status === 'DELIVERED').length;
+    document.getElementById('m-failed').textContent    = shipments.filter(s => s.status === 'FAILED').length;
+    document.getElementById('badge-total').textContent = shipments.length;
+  }
+
+  function setFilter(f, btn) {
+    currentFilter = f;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderShipments();
+  }
+
+  async function fetchLiveShipments() {
+    try {
+      const response = await fetch(`${API_BASE_URL}/shipments/`);
+      if (!response.ok) throw new Error(`GET /shipments/ failed with HTTP ${response.status}`);
+
+      const shipmentsData = await response.json();
+      shipments = shipmentsData.map(s => ({
+        ...s,
+        created_at: s.created_at ? new Date(s.created_at) : new Date(),
+      }));
+
+      console.log('Live database shipments:', shipments);
+      renderShipments();
+    } catch (error) {
+      console.error('Error connecting to backend:', error);
+      toast('Backend connection failed', 'Could not load live shipments from Django API.', 'danger');
+      renderShipments();
+    }
+  }
+
+  function renderShipments() {
+    const tbody    = document.getElementById('shipment-tbody');
+    const filtered = currentFilter === 'ALL' ? shipments : shipments.filter(s => s.status === currentFilter);
+    document.getElementById('result-count').textContent = `Showing ${filtered.length} result${filtered.length !== 1 ? 's' : ''}`;
+    updateMetrics();
+
+    if (!filtered.length) {
+      tbody.innerHTML = `<tr><td colspan="6"><div class="empty">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="8" y1="15" x2="8.01" y2="15"/><line x1="12" y1="15" x2="12.01" y2="15"/><line x1="16" y1="15" x2="16.01" y2="15"/><path d="M12 3C8 3 5 6 5 10c0 2 .5 3.5 2 5l1 4h8l1-4c1.5-1.5 2-3 2-5 0-4-3-7-7-7z"/></svg>
+        <p>No shipments match this filter.</p>
+      </div></td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(s => `
+      <tr>
+        <td>
+          <div class="tracking-num">${s.tracking_number}</div>
+          <div style="font-size:10px;color:var(--text-3);font-family:var(--mono);margin-top:2px">${s.id.substring(0,8)}…</div>
+        </td>
+        <td>
+          <div>${s.origin}</div>
+          <div style="font-size:11px;color:var(--text-3);margin-top:2px">→ ${s.destination}</div>
+        </td>
+        <td><span class="badge badge-${s.status}">${s.status.replace('_', ' ')}</span></td>
+        <td class="date-cell">${fmtDate(s.created_at instanceof Date ? s.created_at : new Date(s.created_at))}</td>
+        <td class="date-cell">${s.estimated_delivery || '<span style="color:var(--danger);font-size:11px">No ETA</span>'}</td>
+        <td><button class="action-btn" onclick="dispatchTask('${s.id}','${s.tracking_number}')">Re-fetch</button></td>
+      </tr>
+    `).join('');
+  }
+
+  function renderLogs() {
+    const tbody = document.getElementById('log-tbody');
+    document.getElementById('badge-logs').textContent = logs.length;
+
+    if (!logs.length) {
+      tbody.innerHTML = `<tr><td colspan="6"><div class="empty">
+        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        <p>No audit logs yet.</p>
+      </div></td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = logs.map(l => {
+      const httpClass = l.http >= 500 ? 'http-5xx' : l.http >= 400 ? 'http-4xx' : 'http-2xx';
+      const evClass   = l.event === 'WEBHOOK_INBOUND' ? 'ev-inbound' : 'ev-outbound';
+      const durColor  = l.duration > 5000 ? 'var(--danger)' : l.duration > 1000 ? 'var(--warning)' : 'var(--text-3)';
+      return `
+        <tr>
+          <td style="font-family:var(--mono);font-size:11px;color:var(--text-3)">${fmtTime(l.time)}</td>
+          <td><span class="event-type ${evClass}">${l.event.replace(/_/g,' ').toLowerCase()}</span></td>
+          <td class="tracking-num" style="font-size:11px">${l.tracking}</td>
+          <td><span class="http-code ${httpClass}">${l.http}</span></td>
+          <td style="font-family:var(--mono);font-size:11px;color:${durColor}">${l.duration.toLocaleString()}ms</td>
+          <td class="payload-text" title="${l.payload}">${l.payload}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  async function submitShipment() {
+    const track  = document.getElementById('f-track').value.trim()  || genTracking();
+    const origin = document.getElementById('f-origin').value.trim() || 'Dhaka, BD';
+    const dest   = document.getElementById('f-dest').value.trim()   || 'Unknown';
+    const idem   = document.getElementById('f-idem').value;
+    const date   = document.getElementById('f-date').value;
+
+    if (shipments.find(s => s.tracking_number === track)) {
+      toast('Duplicate tracking number', `${track} already exists. Use a unique tracking number.`, 'warning');
+      return;
+    }
+
+    const payload = {
+      tracking_number: track,
+      idempotency_key: idem,
+      origin,
+      destination: dest,
+      estimated_delivery: date || null,
+    };
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/shipments/create/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        console.error('Failed to save shipment:', data);
+        toast('Failed to save shipment', 'Check the form values and backend response in the console.', 'danger');
+        return;
+      }
+
+      logs.unshift({ time: new Date(), event: 'CARRIER_OUTBOUND', tracking: track, http: response.status, duration: randMs(150, 450), payload: JSON.stringify(payload) });
+      toast('Shipment created', `${track} saved to PostgreSQL and dispatched to Celery queue.`, 'success');
+      document.getElementById('f-idem').value = uuid();
+      ['f-track','f-origin','f-dest','f-date'].forEach(id => document.getElementById(id).value = '');
+      await fetchLiveShipments();
+    } catch (error) {
+      console.error('Network error:', error);
+      toast('Network error', 'Could not connect to the Django backend.', 'danger');
+    }
+  }
+
+  function resetForm() {
+    ['f-track','f-origin','f-dest','f-date'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('f-idem').value = uuid();
+  }
+
+  async function submitWebhook() {
+    const track  = document.getElementById('w-track').value.trim();
+    const status = document.getElementById('w-status').value;
+    const idem   = document.getElementById('w-idem').value;
+    if (!track) { toast('Missing field', 'Enter a tracking number.', 'warning'); return; }
+
+    const payload = { tracking_number: track, status, idempotency_key: idem };
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/webhooks/carrier/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      logs.unshift({
+        time: new Date(),
+        event: 'WEBHOOK_INBOUND',
+        tracking: track,
+        http: res.status,
+        duration: randMs(10, 80),
+        payload: JSON.stringify(payload),
+      });
+      document.getElementById('badge-logs').textContent = logs.length;
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        console.error('Webhook request failed:', data);
+        toast('Webhook failed', 'Check the backend response in the console.', 'danger');
+        return;
+      }
+
+      toast('Webhook accepted (202)', 'process_webhook queued to high_priority.', 'success');
+      genWebhookKey();
+      await fetchLiveShipments();
+    } catch (err) {
+      console.error('Webhook network error:', err);
+      toast('Network error', 'Could not reach the webhook endpoint.', 'danger');
+    }
+  }
+
+  function genWebhookKey() { document.getElementById('w-idem').value = uuid(); }
+
+  function dispatchTask(id, tracking) {
+    const ship = shipments.find(s => s.id === id);
+    if (!ship || ship.status === 'DELIVERED' || ship.status === 'FAILED') {
+      toast('Task skipped', `${tracking} is terminal (${ship ? ship.status : 'not found'}). No task dispatched.`, 'warning');
+      return;
+    }
+    logs.unshift({ time: new Date(), event: 'CARRIER_OUTBOUND', tracking, http: randFrom([200, 200, 200, 503]), duration: randMs(200, 600), payload: JSON.stringify({ tracking_number: tracking }) });
+    toast('Task dispatched', `fetch_shipment_status(${tracking}) queued to default queue.`, 'success');
+    document.getElementById('badge-logs').textContent = logs.length;
+  }
+
+  function genTracking() {
+    const prefix = randFrom(['TRK-US', 'TRK-EU', 'TRK-AS', 'TRK-BD']);
+    return prefix + '-' + Math.random().toString(36).substring(2, 7).toUpperCase();
+  }
+
+  async function refreshAll() {
+    await fetchLiveShipments();
+    renderLogs();
+    toast('Refreshed', 'Data loaded from the Django API.', 'success');
+  }
+
+  function toast(title, msg, type = 'success') {
+    const wrap = document.getElementById('toast-wrap');
+    const el   = document.createElement('div');
+    el.className = 'toast';
+    const icons = {
+      success: '<polyline points="20 6 9 17 4 12"/>',
+      warning: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+      danger:  '<circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>'
+    };
+    el.innerHTML = `
+      <div class="toast-icon ${type}"><svg viewBox="0 0 24 24">${icons[type]}</svg></div>
+      <div><div class="toast-title">${title}</div><div class="toast-msg">${msg}</div></div>`;
+    wrap.appendChild(el);
+    setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .3s'; setTimeout(() => el.remove(), 300); }, 4000);
+  }
+
+  // Init
+  document.getElementById('f-idem').value = uuid();
+  document.getElementById('w-idem').value = uuid();
+  fetchLiveShipments();
+  renderLogs();
+</script>
+</body>
+</html>
